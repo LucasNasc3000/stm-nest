@@ -20,6 +20,7 @@ import {
   SELLER,
 } from './employees-data';
 
+export const DEFAULT_CREATED_UPDATED_AT = '2026-09-23T16:20:33.829Z';
 export const DEFAULT_PASSWORD_HASH =
   '$2b$10$Z.L6d2ydhs53krYMPhsVZe8Opcy8krSrkgkugAEy/G62nKg4zG9Xu';
 
@@ -99,8 +100,8 @@ export function MakeEmployeeSaveReturnMock(
     password_hash: DEFAULT_PASSWORD_HASH,
     situation: EmployeeSituation.EMPLOYED,
     boss,
-    createdAt: '2026-09-23T16:20:33.829Z',
-    updatedAt: '2026-09-23T16:20:33.829Z',
+    createdAt: DEFAULT_CREATED_UPDATED_AT,
+    updatedAt: DEFAULT_CREATED_UPDATED_AT,
     ...overrides,
     role: {
       id: ADMIN_ROLE,
@@ -162,8 +163,8 @@ export function MakeFindSelfMock(overrides: Partial<Employee> = {}): Employee {
     email: ADMIN_EMAIL,
     name: ADMIN_NAME,
     situation: EmployeeSituation.EMPLOYED,
-    createdAt: '2026-09-23T16:20:33.829Z',
-    updatedAt: '2026-09-23T16:20:33.829Z',
+    createdAt: DEFAULT_CREATED_UPDATED_AT,
+    updatedAt: DEFAULT_CREATED_UPDATED_AT,
     boss: null,
     ...overrides,
   } as Employee;
@@ -191,13 +192,44 @@ export function MakeFindSelfQuery(
   } as FindOneOptions<Employee>;
 }
 
+export function MakeFindByEmailQuery(
+  tokenPayloadDTOMock: TokenPayloadDTO,
+  email: string,
+  overrides: FindOneOptions<Employee> = {},
+): FindOneOptions<Employee> {
+  return {
+    where: {
+      email,
+      situation: EmployeeSituation.EMPLOYED,
+      boss: {
+        id: tokenPayloadDTOMock.adminId,
+      },
+    },
+    relations: {
+      boss: true,
+      role: true,
+    },
+    select: {
+      boss: {
+        id: true,
+        email: true,
+      },
+      role: {
+        id: true,
+        name: true,
+      },
+    },
+    ...overrides,
+  } as FindOneOptions<Employee>;
+}
+
 export const EmployeeUpdateAdminRoleAndAdminFields = {
   id: EMPLOYEE,
   email: EMPLOYEE_EMAIL,
   name: EMPLOYEE_NAME,
   password_hash: DEFAULT_PASSWORD_HASH,
   situation: EmployeeSituation.EMPLOYED,
-  createdAt: '2026-09-22T20:21:37.484Z',
+  createdAt: DEFAULT_CREATED_UPDATED_AT,
   updatedAt: '2026-10-17T15:14:28.395Z',
   role: {
     id: GENERAL_SUPPLIES_STOCK_CLERK,
@@ -208,8 +240,8 @@ export const EmployeeUpdateAdminRoleAndAdminFields = {
     email: ADMIN_EMAIL,
     name: ADMIN_NAME,
     situation: EmployeeSituation.EMPLOYED,
-    createdAt: '2026-03-04T16:05:29.578Z',
-    updatedAt: '2026-10-16T23:26:09.501Z',
+    createdAt: DEFAULT_CREATED_UPDATED_AT,
+    updatedAt: DEFAULT_CREATED_UPDATED_AT,
   },
 } as any as Employee;
 
@@ -219,7 +251,7 @@ export const EmployeeUpdateAdminInternalSearch = {
   name: EMPLOYEE_NAME,
   password_hash: DEFAULT_PASSWORD_HASH,
   situation: EmployeeSituation.EMPLOYED,
-  createdAt: '2026-09-23T16:20:33.829Z',
+  createdAt: DEFAULT_CREATED_UPDATED_AT,
   updatedAt: '2026-10-16T23:26:09.501Z',
   boss: {
     id: ADMIN_02,
@@ -242,8 +274,8 @@ export const EmployeeAdminFindSelfMock = {
   name: ADMIN_NAME,
   password_hash: DEFAULT_PASSWORD_HASH,
   situation: EmployeeSituation.EMPLOYED,
-  createdAt: '2026-09-23T16:20:33.829Z',
-  updatedAt: '2026-09-23T16:20:33.829Z',
+  createdAt: DEFAULT_CREATED_UPDATED_AT,
+  updatedAt: DEFAULT_CREATED_UPDATED_AT,
   boss: null,
 } as any as Employee;
 
@@ -253,8 +285,8 @@ export const EmployeeFindSelfMock = {
   name: EMPLOYEE_NAME,
   password_hash: DEFAULT_PASSWORD_HASH,
   situation: EmployeeSituation.EMPLOYED,
-  createdAt: '2026-09-23T16:20:33.829Z',
-  updatedAt: '2026-09-23T16:20:33.829Z',
+  createdAt: DEFAULT_CREATED_UPDATED_AT,
+  updatedAt: DEFAULT_CREATED_UPDATED_AT,
   boss: {
     id: ADMIN,
     email: ADMIN_EMAIL,
@@ -267,8 +299,8 @@ export const EmployeeAdminFindSelfMockResult = {
   name: ADMIN_NAME,
   password_hash: DEFAULT_PASSWORD_HASH,
   situation: EmployeeSituation.EMPLOYED,
-  createdAt: '2026-09-23T16:20:33.829Z',
-  updatedAt: '2026-09-23T16:20:33.829Z',
+  createdAt: DEFAULT_CREATED_UPDATED_AT,
+  updatedAt: DEFAULT_CREATED_UPDATED_AT,
   boss: null,
 } as any as Employee;
 
@@ -278,11 +310,29 @@ export const EmployeeFindSelfMockResult = {
   name: EMPLOYEE_NAME,
   password_hash: DEFAULT_PASSWORD_HASH,
   situation: EmployeeSituation.EMPLOYED,
-  createdAt: '2026-09-23T16:20:33.829Z',
-  updatedAt: '2026-09-23T16:20:33.829Z',
+  createdAt: DEFAULT_CREATED_UPDATED_AT,
+  updatedAt: DEFAULT_CREATED_UPDATED_AT,
   boss: {
     id: ADMIN,
     email: ADMIN_EMAIL,
+  },
+} as any as Employee;
+
+export const EmployeeFindByEmailMock = {
+  id: EMPLOYEE,
+  email: EMPLOYEE_EMAIL,
+  name: EMPLOYEE_NAME,
+  password_hash: DEFAULT_PASSWORD_HASH,
+  situation: EmployeeSituation.EMPLOYED,
+  createdAt: DEFAULT_CREATED_UPDATED_AT,
+  updatedAt: DEFAULT_CREATED_UPDATED_AT,
+  boss: {
+    id: ADMIN,
+    email: ADMIN_EMAIL,
+  },
+  role: {
+    id: GENERAL_SUPPLIES_STOCK_CLERK,
+    name: 'general supplies stock clerk',
   },
 } as any as Employee;
 
@@ -292,6 +342,6 @@ export const EmployeeGenericMockForInternalOperations = {
   name: ADMIN_NAME,
   password_hash: DEFAULT_PASSWORD_HASH,
   situation: EmployeeSituation.EMPLOYED,
-  createdAt: '2026-09-23T16:20:33.829Z',
-  updatedAt: '2026-09-23T16:20:33.829Z',
+  createdAt: DEFAULT_CREATED_UPDATED_AT,
+  updatedAt: DEFAULT_CREATED_UPDATED_AT,
 } as any as Employee;

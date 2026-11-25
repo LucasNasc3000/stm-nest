@@ -8,6 +8,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { HashingServiceProtocol } from 'src/auth/hashing/hashing.service';
 import { EmployeeSituation } from 'src/common/enums/employee-situation.enum';
+import { SearchByEmailDTO } from 'src/employee/dto/search-email-employee.dto';
 import { UpdateEmployeeAdminDTO } from 'src/employee/dto/update-employee-admin.dto';
 import { UpdateEmployeeDTO } from 'src/employee/dto/update-employee.dto';
 import { Role } from 'src/role/entities/role.entity';
@@ -26,6 +27,7 @@ import {
   DEFAULT_PASSWORD_HASH,
   EmployeeAdminFindSelfMock,
   EmployeeAdminFindSelfMockResult,
+  EmployeeFindByEmailMock,
   EmployeeFindSelfMock,
   EmployeeFindSelfMockResult,
   EmployeeGenericMockForInternalOperations,
@@ -36,11 +38,13 @@ import {
   MakeEmployeeCreateServiceReturnMock,
   MakeEmployeeSaveReturnMock,
   MakeEmployeeSearchMock,
+  MakeFindByEmailQuery,
   MakeFindSelfQuery,
   MakeUpdateAdminFindOneQuery,
 } from '../mocks/employee.mock';
 import {
   EMPLOYEE,
+  EMPLOYEE_EMAIL,
   GENERAL_SUPPLIES_STOCK_CLERK,
   SELLER,
   SELLER_ROLE,
@@ -598,7 +602,7 @@ describe('EmployeeService', () => {
         id: ADMIN,
         role: 'admin',
       },
-    ])('employee create ($role)', async ({ id }) => {
+    ])('find self ($role)', async ({ id }) => {
       const localTokenPayloadDTOMock = MakeTokenPayloadDTOMock({ sub: id });
 
       const findSelfQuery = MakeFindSelfQuery(localTokenPayloadDTOMock);
@@ -617,6 +621,42 @@ describe('EmployeeService', () => {
 
       expect(employeeRepository.findOne).toHaveBeenCalledWith(findSelfQuery);
       expect(result).toEqual(isAdminResult);
+    });
+  });
+
+  describe('find by email', () => {
+    const emailDTO: SearchByEmailDTO = {
+      value: EMPLOYEE_EMAIL,
+    };
+
+    const findByEmailQuery = MakeFindByEmailQuery(
+      tokenPayloadDTOMock,
+      emailDTO.value,
+    );
+
+    test('not found error', async () => {
+      jest.spyOn(employeeRepository, 'findOne').mockResolvedValue(null);
+
+      await expect(
+        employeeService.FindByEmail(tokenPayloadDTOMock, emailDTO, false),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(employeeRepository.findOne).toHaveBeenCalledWith(findByEmailQuery);
+    });
+
+    test('find employee by email', async () => {
+      jest
+        .spyOn(employeeRepository, 'findOne')
+        .mockResolvedValue(EmployeeFindByEmailMock);
+
+      const result = await employeeService.FindByEmail(
+        tokenPayloadDTOMock,
+        emailDTO,
+        false,
+      );
+
+      expect(employeeRepository.findOne).toHaveBeenCalledWith(findByEmailQuery);
+      expect(result).toEqual(EmployeeFindByEmailMock);
     });
   });
 });
