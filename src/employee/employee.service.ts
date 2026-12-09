@@ -12,12 +12,18 @@ import { HashingServiceProtocol } from 'src/auth/hashing/hashing.service';
 import { EmployeeSituation } from 'src/common/enums/employee-situation.enum';
 import { Role } from 'src/role/entities/role.entity';
 import { RoleService } from 'src/role/role.service';
-import { ILike, Repository } from 'typeorm';
+import {
+  FindOptionsRelations,
+  FindOptionsSelect,
+  ILike,
+  Repository,
+} from 'typeorm';
 import { CreateEmployeeDTO } from './dto/create-employee.dto';
 import { PaginationByBossDTO } from './dto/pagination-employee-boss.dto';
 import { PaginationByRoleDTO } from './dto/pagination-employee-role.dto';
 import { PaginationExEmployeesDTO } from './dto/pagination-exemployees.dto';
 import { PaginationByNameDTO } from './dto/pagination-name.dto';
+import { SearchByEmailResponseDTO } from './dto/responses/searches/search-email-employee-response.dto';
 import { SearchByEmailDTO } from './dto/search-email-employee.dto';
 import { UpdateEmployeeAdminDTO } from './dto/update-employee-admin.dto';
 import { UpdateEmployeeDTO } from './dto/update-employee.dto';
@@ -48,6 +54,10 @@ export class EmployeeService {
 
     if (employeeExists) {
       throw new ConflictException('Funcionário já existe');
+    }
+
+    if (!createEmployeeDTO.name || !createEmployeeDTO.name) {
+      throw new BadRequestException('E-mail e nome são obrigatórios');
     }
 
     const password_hash = await this.hashingService.Hash(
@@ -226,20 +236,16 @@ export class EmployeeService {
   }
 
   async FindSelf(tokenPayloadDTO: TokenPayloadDTO) {
+    const relations = this.MakeFilterRelations({ boss: true });
+    const select = this.MakeFilterSelect({ boss: { id: true, email: true } });
+
     const employeeFindSelf = await this.employeeRepository.findOne({
       where: {
         id: tokenPayloadDTO.sub,
         situation: EmployeeSituation.EMPLOYED,
       },
-      relations: {
-        boss: true,
-      },
-      select: {
-        boss: {
-          id: true,
-          email: true,
-        },
-      },
+      relations,
+      select,
     });
 
     if (!employeeFindSelf) {
@@ -253,8 +259,11 @@ export class EmployeeService {
     tokenPayloadDTO: TokenPayloadDTO,
     emailDTO: SearchByEmailDTO,
     forRegister: boolean,
-  ) {
+  ): Promise<SearchByEmailResponseDTO> {
     const email = emailDTO.value;
+
+    const relations = this.MakeFilterRelations();
+    const select = this.MakeFilterSelect();
 
     const employeeFindByEmail = await this.employeeRepository.findOne({
       where: {
@@ -264,27 +273,24 @@ export class EmployeeService {
           id: tokenPayloadDTO.adminId,
         },
       },
-      relations: {
-        boss: true,
-        role: true,
-      },
-      select: {
-        boss: {
-          id: true,
-          email: true,
-        },
-        role: {
-          id: true,
-          name: true,
-        },
-      },
+      relations,
+      select,
     });
 
     if (!employeeFindByEmail && !forRegister) {
       throw new NotFoundException('Funcionário não encontrado');
     }
 
-    return employeeFindByEmail;
+    return {
+      id: employeeFindByEmail.id,
+      email: employeeFindByEmail.email,
+      name: employeeFindByEmail.name,
+      situation: employeeFindByEmail.situation,
+      createdAt: employeeFindByEmail.createdAt,
+      updatedAt: employeeFindByEmail.updatedAt,
+      boss: employeeFindByEmail.boss,
+      role: employeeFindByEmail.role,
+    };
   }
 
   async FindByIdInternal(id: string) {
@@ -303,8 +309,11 @@ export class EmployeeService {
   async FindByName(
     tokenPayloadDTO: TokenPayloadDTO,
     paginationByNameDTO: PaginationByNameDTO,
-  ) {
+  ): Promise<[number, ...Employee[]]> {
     const { limit, offset, value } = paginationByNameDTO;
+
+    const relations = this.MakeFilterRelations();
+    const select = this.MakeFilterSelect();
 
     const [employeeFindByName, total] =
       await this.employeeRepository.findAndCount({
@@ -320,20 +329,8 @@ export class EmployeeService {
             id: tokenPayloadDTO.adminId,
           },
         },
-        relations: {
-          boss: true,
-          role: true,
-        },
-        select: {
-          boss: {
-            id: true,
-            email: true,
-          },
-          role: {
-            id: true,
-            name: true,
-          },
-        },
+        relations,
+        select,
       });
 
     if (!employeeFindByName) {
@@ -355,6 +352,9 @@ export class EmployeeService {
   ) {
     const { limit, offset, value } = paginationByRoleDTO;
 
+    const relations = this.MakeFilterRelations();
+    const select = this.MakeFilterSelect();
+
     const [employeeFindByRole, total] =
       await this.employeeRepository.findAndCount({
         take: limit,
@@ -371,20 +371,8 @@ export class EmployeeService {
           },
           situation: EmployeeSituation.EMPLOYED,
         },
-        relations: {
-          boss: true,
-          role: true,
-        },
-        select: {
-          boss: {
-            id: true,
-            email: true,
-          },
-          role: {
-            id: true,
-            name: true,
-          },
-        },
+        relations,
+        select,
       });
 
     if (!employeeFindByRole) {
@@ -406,6 +394,9 @@ export class EmployeeService {
   ) {
     const { limit, offset } = paginationByBossDTO;
 
+    const relations = this.MakeFilterRelations();
+    const select = this.MakeFilterSelect();
+
     const [employeeFindByBoss, total] =
       await this.employeeRepository.findAndCount({
         take: limit,
@@ -419,20 +410,8 @@ export class EmployeeService {
           },
           situation: EmployeeSituation.EMPLOYED,
         },
-        relations: {
-          boss: true,
-          role: true,
-        },
-        select: {
-          boss: {
-            id: true,
-            email: true,
-          },
-          role: {
-            id: true,
-            name: true,
-          },
-        },
+        relations,
+        select,
       });
 
     if (!employeeFindByBoss) {
@@ -450,6 +429,9 @@ export class EmployeeService {
   ) {
     const { limit, offset } = paginationExEmployeesDTO;
 
+    const relations = this.MakeFilterRelations();
+    const select = this.MakeFilterSelect();
+
     const [employeeFindByName, total] =
       await this.employeeRepository.findAndCount({
         take: limit,
@@ -463,20 +445,8 @@ export class EmployeeService {
             id: tokenPayloadDTO.adminId,
           },
         },
-        relations: {
-          boss: true,
-          role: true,
-        },
-        select: {
-          boss: {
-            id: true,
-            email: true,
-          },
-          role: {
-            id: true,
-            name: true,
-          },
-        },
+        relations,
+        select,
       });
 
     if (!employeeFindByName) {
@@ -490,5 +460,31 @@ export class EmployeeService {
     }
 
     return [total, ...employeeFindByName];
+  }
+
+  private MakeFilterRelations(
+    overrideRelations: FindOptionsRelations<Employee> = {},
+  ): FindOptionsRelations<Employee> {
+    return {
+      boss: true,
+      role: true,
+      ...overrideRelations,
+    };
+  }
+
+  private MakeFilterSelect(
+    overrideSelect: FindOptionsSelect<Employee> = {},
+  ): FindOptionsSelect<Employee> {
+    return {
+      boss: {
+        id: true,
+        email: true,
+      },
+      role: {
+        id: true,
+        name: true,
+      },
+      ...overrideSelect,
+    };
   }
 }
