@@ -2,7 +2,6 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
-  InternalServerErrorException,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -42,15 +41,14 @@ export class EmployeeService {
     tokenPayloadDTO: TokenPayloadDTO,
     createEmployeeDTO: CreateEmployeeDTO,
   ) {
-    const searchEmailDTO: SearchByEmailDTO = {
-      value: createEmployeeDTO.email,
-    };
-
-    const employeeExists = await this.FindByEmail(
-      tokenPayloadDTO,
-      searchEmailDTO,
-      true,
-    );
+    const employeeExists = await this.employeeRepository.findOne({
+      where: {
+        email: createEmployeeDTO.email,
+        boss: {
+          id: tokenPayloadDTO.adminId,
+        },
+      },
+    });
 
     if (employeeExists) {
       throw new ConflictException('Funcionário já existe');
@@ -333,12 +331,6 @@ export class EmployeeService {
         select,
       });
 
-    if (!employeeFindByName) {
-      throw new InternalServerErrorException(
-        'Erro desconhecido ao tentar pesquisar por funcionários',
-      );
-    }
-
     if (employeeFindByName.length < 1) {
       throw new NotFoundException('Funcionários não encontrados');
     }
@@ -375,12 +367,6 @@ export class EmployeeService {
         select,
       });
 
-    if (!employeeFindByRole) {
-      throw new InternalServerErrorException(
-        'Erro desconhecido ao tentar pesquisar por funcionários',
-      );
-    }
-
     if (employeeFindByRole.length < 1) {
       throw new NotFoundException('Funcionários não encontrados');
     }
@@ -414,10 +400,8 @@ export class EmployeeService {
         select,
       });
 
-    if (!employeeFindByBoss) {
-      throw new InternalServerErrorException(
-        'Erro desconhecido ao tentar pesquisar por funcionários',
-      );
+    if (employeeFindByBoss.length < 1) {
+      throw new NotFoundException('Funcionários não encontrados');
     }
 
     return [total, ...employeeFindByBoss];
@@ -448,12 +432,6 @@ export class EmployeeService {
         relations,
         select,
       });
-
-    if (!employeeFindByName) {
-      throw new InternalServerErrorException(
-        'Erro desconhecido ao tentar pesquisar por ex-funcionários',
-      );
-    }
 
     if (employeeFindByName.length < 1) {
       throw new NotFoundException('Ex-funcionários não encontrados');

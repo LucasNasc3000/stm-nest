@@ -1,9 +1,19 @@
 import { TokenPayloadDTO } from 'src/auth/dto/token-payload.dto';
 import { EmployeeSituation } from 'src/common/enums/employee-situation.enum';
 import { Action, Resource } from 'src/common/enums/permissions.enum';
+import { PaginationByBossDTO } from 'src/employee/dto/pagination-employee-boss.dto';
+import { PaginationByRoleDTO } from 'src/employee/dto/pagination-employee-role.dto';
+import { PaginationExEmployeesDTO } from 'src/employee/dto/pagination-exemployees.dto';
+import { PaginationByNameDTO } from 'src/employee/dto/pagination-name.dto';
 import { Employee } from 'src/employee/entities/employee.entity';
 import { Role } from 'src/role/entities/role.entity';
-import { FindOneOptions } from 'typeorm';
+import {
+  FindManyOptions,
+  FindOneOptions,
+  FindOptionsRelations,
+  FindOptionsSelect,
+  ILike,
+} from 'typeorm';
 import {
   ADMIN,
   ADMIN_02,
@@ -23,6 +33,35 @@ import {
 export const DEFAULT_CREATED_UPDATED_AT = '2026-09-23T16:20:33.829Z';
 export const DEFAULT_PASSWORD_HASH =
   '$2b$10$Z.L6d2ydhs53krYMPhsVZe8Opcy8krSrkgkugAEy/G62nKg4zG9Xu';
+
+function MakeFilterRelations(
+  overrideRelations: FindOptionsRelations<Employee> = {},
+): FindOptionsRelations<Employee> {
+  return {
+    boss: true,
+    role: true,
+    ...overrideRelations,
+  };
+}
+
+function MakeFilterSelect(
+  overrideSelect: FindOptionsSelect<Employee> = {},
+): FindOptionsSelect<Employee> {
+  return {
+    boss: {
+      id: true,
+      email: true,
+    },
+    role: {
+      id: true,
+      name: true,
+    },
+    ...overrideSelect,
+  };
+}
+
+const relations = MakeFilterRelations();
+const select = MakeFilterSelect();
 
 // A chave boss pode ser alterada pelo override. Se não vier nada permanecerá null
 // Como é uma busca, na qual os dados já estão cadastrados, boss será do tipo Employee, não string,
@@ -154,7 +193,7 @@ export function MakeUpdateAdminFindOneQuery(
       },
     },
     ...overrides,
-  } as FindOneOptions<Employee>;
+  };
 }
 
 export function MakeFindSelfMock(overrides: Partial<Employee> = {}): Employee {
@@ -181,15 +220,20 @@ export function MakeFindSelfQuery(
     },
     relations: {
       boss: true,
+      role: true,
     },
     select: {
       boss: {
         id: true,
         email: true,
       },
+      role: {
+        id: true,
+        name: true,
+      },
     },
     ...overrides,
-  } as FindOneOptions<Employee>;
+  };
 }
 
 export function MakeFindByEmailQuery(
@@ -205,22 +249,114 @@ export function MakeFindByEmailQuery(
         id: tokenPayloadDTOMock.adminId,
       },
     },
-    relations: {
-      boss: true,
-      role: true,
-    },
-    select: {
-      boss: {
-        id: true,
-        email: true,
-      },
-      role: {
-        id: true,
-        name: true,
-      },
-    },
+    relations,
+    select,
     ...overrides,
-  } as FindOneOptions<Employee>;
+  };
+}
+
+export function MakeFindByNameQuery(
+  tokenPayloadDTOMock: TokenPayloadDTO,
+  paginationByNameDTO: PaginationByNameDTO,
+  overrides: FindManyOptions<Employee> = {},
+): FindManyOptions<Employee> {
+  const { value, limit, offset } = paginationByNameDTO;
+
+  return {
+    take: limit,
+    skip: offset,
+    order: {
+      id: 'desc',
+    },
+    where: {
+      name: ILike(`${value}%`),
+      situation: EmployeeSituation.EMPLOYED,
+      boss: {
+        id: tokenPayloadDTOMock.adminId,
+      },
+    },
+    relations,
+    select,
+    ...overrides,
+  };
+}
+
+export function MakeFindByRoleQuery(
+  tokenPayloadDTOMock: TokenPayloadDTO,
+  paginationByRoleDTO: PaginationByRoleDTO,
+  overrides: FindManyOptions<Employee> = {},
+): FindManyOptions<Employee> {
+  const { value, limit, offset } = paginationByRoleDTO;
+
+  return {
+    take: limit,
+    skip: offset,
+    order: {
+      id: 'desc',
+    },
+    where: {
+      role: {
+        name: value,
+      },
+      boss: {
+        id: tokenPayloadDTOMock.adminId,
+      },
+      situation: EmployeeSituation.EMPLOYED,
+    },
+    relations,
+    select,
+    ...overrides,
+  };
+}
+
+export function MakeFindExEmployeesQuery(
+  tokenPayloadDTOMock: TokenPayloadDTO,
+  paginationExEmployeesDTO: PaginationExEmployeesDTO,
+  overrides: FindManyOptions<Employee> = {},
+): FindManyOptions<Employee> {
+  const { limit, offset } = paginationExEmployeesDTO;
+
+  return {
+    take: limit,
+    skip: offset,
+    order: {
+      id: 'desc',
+    },
+    where: {
+      situation: EmployeeSituation.FIRED,
+      boss: {
+        id: tokenPayloadDTOMock.adminId,
+      },
+    },
+    relations,
+    select,
+    ...overrides,
+  };
+}
+
+export function MakeFindByBossQuery(
+  tokenPayloadDTOMock: TokenPayloadDTO,
+  paginationByBossDTO: PaginationByBossDTO,
+  overrides: FindManyOptions<Employee> = {},
+): FindManyOptions<Employee> {
+  const { limit, offset } = paginationByBossDTO;
+
+  return {
+    take: limit,
+    skip: offset,
+    order: {
+      id: 'desc',
+    },
+    where: {
+      boss: {
+        id: tokenPayloadDTOMock.adminId,
+      },
+      situation: EmployeeSituation.EMPLOYED,
+    },
+    relations,
+    select,
+    ...overrides,
+  };
 }
 
 export const EmployeeUpdateAdminRoleAndAdminFields = {
@@ -322,7 +458,6 @@ export const EmployeeFindByEmailMock = {
   id: EMPLOYEE,
   email: EMPLOYEE_EMAIL,
   name: EMPLOYEE_NAME,
-  password_hash: DEFAULT_PASSWORD_HASH,
   situation: EmployeeSituation.EMPLOYED,
   createdAt: DEFAULT_CREATED_UPDATED_AT,
   updatedAt: DEFAULT_CREATED_UPDATED_AT,
@@ -335,6 +470,36 @@ export const EmployeeFindByEmailMock = {
     name: 'general supplies stock clerk',
   },
 } as any as Employee;
+
+const EmployeeFindManyMockBasisObject = {
+  id: EMPLOYEE,
+  email: EMPLOYEE_EMAIL,
+  name: EMPLOYEE_NAME,
+  password_hash: DEFAULT_PASSWORD_HASH,
+  situation: EmployeeSituation.EMPLOYED,
+  createdAt: DEFAULT_CREATED_UPDATED_AT,
+  updatedAt: DEFAULT_CREATED_UPDATED_AT,
+  boss: {
+    id: ADMIN,
+    email: ADMIN_EMAIL,
+  },
+  role: {
+    id: SELLER,
+    name: 'seller',
+  },
+} as any as Employee;
+
+const EmployeeFindManyMockBasisArray = [EmployeeFindManyMockBasisObject];
+
+export const EmployeeFindManyMock: [Employee[], number] = [
+  EmployeeFindManyMockBasisArray,
+  1,
+];
+
+export const EmployeeFindManyResultMock: [number, ...Employee[]] = [
+  1,
+  ...EmployeeFindManyMockBasisArray,
+];
 
 export const EmployeeGenericMockForInternalOperations = {
   id: ADMIN,

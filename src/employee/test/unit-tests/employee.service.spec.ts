@@ -8,6 +8,10 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { HashingServiceProtocol } from 'src/auth/hashing/hashing.service';
 import { EmployeeSituation } from 'src/common/enums/employee-situation.enum';
+import { PaginationByBossDTO } from 'src/employee/dto/pagination-employee-boss.dto';
+import { PaginationByRoleDTO } from 'src/employee/dto/pagination-employee-role.dto';
+import { PaginationExEmployeesDTO } from 'src/employee/dto/pagination-exemployees.dto';
+import { PaginationByNameDTO } from 'src/employee/dto/pagination-name.dto';
 import { SearchByEmailDTO } from 'src/employee/dto/search-email-employee.dto';
 import { UpdateEmployeeAdminDTO } from 'src/employee/dto/update-employee-admin.dto';
 import { UpdateEmployeeDTO } from 'src/employee/dto/update-employee.dto';
@@ -28,6 +32,8 @@ import {
   EmployeeAdminFindSelfMock,
   EmployeeAdminFindSelfMockResult,
   EmployeeFindByEmailMock,
+  EmployeeFindManyMock,
+  EmployeeFindManyResultMock,
   EmployeeFindSelfMock,
   EmployeeFindSelfMockResult,
   EmployeeGenericMockForInternalOperations,
@@ -37,14 +43,18 @@ import {
   MakeEmployeeCreateReturnMock,
   MakeEmployeeCreateServiceReturnMock,
   MakeEmployeeSaveReturnMock,
-  MakeEmployeeSearchMock,
+  MakeFindByBossQuery,
   MakeFindByEmailQuery,
+  MakeFindByNameQuery,
+  MakeFindByRoleQuery,
+  MakeFindExEmployeesQuery,
   MakeFindSelfQuery,
   MakeUpdateAdminFindOneQuery,
 } from '../mocks/employee.mock';
 import {
   EMPLOYEE,
   EMPLOYEE_EMAIL,
+  EMPLOYEE_NAME,
   GENERAL_SUPPLIES_STOCK_CLERK,
   SELLER,
   SELLER_ROLE,
@@ -67,6 +77,7 @@ describe('EmployeeService', () => {
           provide: getRepositoryToken(Employee),
           useValue: {
             findOne: jest.fn(),
+            findAndCount: jest.fn(),
             create: jest.fn(),
             preload: jest.fn(),
             save: jest.fn(),
@@ -105,8 +116,6 @@ describe('EmployeeService', () => {
   });
 
   describe('create', () => {
-    const employeeSearchMock = MakeEmployeeSearchMock();
-
     const createEmployeeDTO = {
       email: ADMIN_EMAIL,
       name: ADMIN_NAME,
@@ -121,20 +130,21 @@ describe('EmployeeService', () => {
     // Testar com boss null e preenchido
     test('conflict error when an employee with same email is found', async () => {
       jest
-        .spyOn(employeeService, 'FindByEmail')
-        .mockResolvedValue(employeeSearchMock);
+        .spyOn(employeeRepository, 'findOne')
+        .mockResolvedValue(EmployeeGenericMockForInternalOperations);
 
       await expect(
         employeeService.Create(tokenPayloadDTOMock, createEmployeeDTO),
       ).rejects.toThrow(ConflictException);
 
-      expect(employeeService.FindByEmail).toHaveBeenCalledWith(
-        tokenPayloadDTOMock,
-        {
-          value: createEmployeeDTO.email,
+      expect(employeeRepository.findOne).toHaveBeenCalledWith({
+        where: {
+          email: createEmployeeDTO.email,
+          boss: {
+            id: tokenPayloadDTOMock.adminId,
+          },
         },
-        true,
-      );
+      });
       expect(hashingService.Hash).not.toHaveBeenCalled();
       expect(roleService.FindById).not.toHaveBeenCalled();
       expect(employeeRepository.create).not.toHaveBeenCalled();
@@ -225,13 +235,14 @@ describe('EmployeeService', () => {
         createEmployeeDTO,
       );
 
-      expect(employeeService.FindByEmail).toHaveBeenCalledWith(
-        tokenPayloadDTOMockForCreate,
-        {
-          value: createEmployeeDTO.email,
+      expect(employeeRepository.findOne).toHaveBeenCalledWith({
+        where: {
+          email: createEmployeeDTO.email,
+          boss: {
+            id: tokenPayloadDTOMock.adminId,
+          },
         },
-        true,
-      );
+      });
 
       expect(hashingService.Hash).toHaveBeenCalledWith(
         createEmployeeDTO.currentPassword,
@@ -657,6 +668,171 @@ describe('EmployeeService', () => {
 
       expect(employeeRepository.findOne).toHaveBeenCalledWith(findByEmailQuery);
       expect(result).toEqual(EmployeeFindByEmailMock);
+    });
+  });
+
+  describe('find by name', () => {
+    const paginationByNameDTO: PaginationByNameDTO = {
+      value: EMPLOYEE_NAME,
+      limit: 20,
+      offset: 0,
+    };
+
+    const findByNameQuery = MakeFindByNameQuery(
+      tokenPayloadDTOMock,
+      paginationByNameDTO,
+    );
+
+    test('not found error', async () => {
+      jest.spyOn(employeeRepository, 'findAndCount').mockResolvedValue([[], 0]);
+
+      await expect(
+        employeeService.FindByName(tokenPayloadDTOMock, paginationByNameDTO),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(employeeRepository.findAndCount).toHaveBeenCalledWith(
+        findByNameQuery,
+      );
+    });
+
+    test('find employee by name', async () => {
+      jest
+        .spyOn(employeeRepository, 'findAndCount')
+        .mockResolvedValue(EmployeeFindManyMock);
+
+      const result = await employeeService.FindByName(
+        tokenPayloadDTOMock,
+        paginationByNameDTO,
+      );
+
+      expect(employeeRepository.findAndCount).toHaveBeenCalledWith(
+        findByNameQuery,
+      );
+      expect(result).toEqual(EmployeeFindManyResultMock);
+    });
+  });
+
+  describe('find by role', () => {
+    const paginationByRoleDTO: PaginationByRoleDTO = {
+      value: EMPLOYEE_NAME,
+      limit: 20,
+      offset: 0,
+    };
+
+    const findByRoleQuery = MakeFindByRoleQuery(
+      tokenPayloadDTOMock,
+      paginationByRoleDTO,
+    );
+
+    test('not found error', async () => {
+      jest.spyOn(employeeRepository, 'findAndCount').mockResolvedValue([[], 0]);
+
+      await expect(
+        employeeService.FindByRole(tokenPayloadDTOMock, paginationByRoleDTO),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(employeeRepository.findAndCount).toHaveBeenCalledWith(
+        findByRoleQuery,
+      );
+    });
+
+    test('find employee by role', async () => {
+      jest
+        .spyOn(employeeRepository, 'findAndCount')
+        .mockResolvedValue(EmployeeFindManyMock);
+
+      const result = await employeeService.FindByRole(
+        tokenPayloadDTOMock,
+        paginationByRoleDTO,
+      );
+
+      expect(employeeRepository.findAndCount).toHaveBeenCalledWith(
+        findByRoleQuery,
+      );
+      expect(result).toEqual(EmployeeFindManyResultMock);
+    });
+  });
+
+  describe('find by boss/admin', () => {
+    const paginationByBossDTO: PaginationByBossDTO = {
+      limit: 20,
+      offset: 0,
+    };
+
+    const findByBossQuery = MakeFindByBossQuery(
+      tokenPayloadDTOMock,
+      paginationByBossDTO,
+    );
+
+    test('not found error', async () => {
+      jest.spyOn(employeeRepository, 'findAndCount').mockResolvedValue([[], 0]);
+
+      await expect(
+        employeeService.FindByBoss(tokenPayloadDTOMock, paginationByBossDTO),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(employeeRepository.findAndCount).toHaveBeenCalledWith(
+        findByBossQuery,
+      );
+    });
+
+    test('find employee by boss/admin', async () => {
+      jest
+        .spyOn(employeeRepository, 'findAndCount')
+        .mockResolvedValue(EmployeeFindManyMock);
+
+      const result = await employeeService.FindByBoss(
+        tokenPayloadDTOMock,
+        paginationByBossDTO,
+      );
+
+      expect(employeeRepository.findAndCount).toHaveBeenCalledWith(
+        findByBossQuery,
+      );
+      expect(result).toEqual(EmployeeFindManyResultMock);
+    });
+  });
+
+  describe('find exemployees', () => {
+    const paginationExEmployeesDTO: PaginationExEmployeesDTO = {
+      limit: 20,
+      offset: 0,
+    };
+
+    const findExEmployeesQuery = MakeFindExEmployeesQuery(
+      tokenPayloadDTOMock,
+      paginationExEmployeesDTO,
+    );
+
+    test('not found error', async () => {
+      jest.spyOn(employeeRepository, 'findAndCount').mockResolvedValue([[], 0]);
+
+      await expect(
+        employeeService.FindExEmployees(
+          tokenPayloadDTOMock,
+          paginationExEmployeesDTO,
+        ),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(employeeRepository.findAndCount).toHaveBeenCalledWith(
+        findExEmployeesQuery,
+      );
+    });
+
+    test('find employee exemployees', async () => {
+      jest
+        .spyOn(employeeRepository, 'findAndCount')
+        .mockResolvedValue(EmployeeFindManyMock);
+
+      const result = await employeeService.FindExEmployees(
+        tokenPayloadDTOMock,
+        paginationExEmployeesDTO,
+      );
+
+      expect(employeeRepository.findAndCount).toHaveBeenCalledWith(
+        findExEmployeesQuery,
+      );
+      expect(result).toEqual(EmployeeFindManyResultMock);
     });
   });
 });
