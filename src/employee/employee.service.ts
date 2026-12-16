@@ -400,10 +400,6 @@ export class EmployeeService {
         select,
       });
 
-    if (employeeFindByBoss.length < 1) {
-      throw new NotFoundException('Funcionários não encontrados');
-    }
-
     return [total, ...employeeFindByBoss];
   }
 
