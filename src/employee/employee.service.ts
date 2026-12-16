@@ -383,6 +383,10 @@ export class EmployeeService {
     const relations = this.MakeFilterRelations();
     const select = this.MakeFilterSelect();
 
+    console.log(tokenPayloadDTO);
+    console.log({ tokenPayloadDTO });
+    console.log(tokenPayloadDTO.adminId);
+
     const [employeeFindByBoss, total] =
       await this.employeeRepository.findAndCount({
         take: limit,
