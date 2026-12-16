@@ -121,7 +121,7 @@ export class EmployeeController {
       paginationByBossDto,
     );
 
-    if (findByBoss.length === 0) {
+    if (findByBoss.length[0] === 0) {
       res.status(HttpStatus.NO_CONTENT);
       return;
     }
